@@ -32,8 +32,13 @@ final class ClaudeClient {
     // Sonnet 5 balances latency and answer quality for a live voice
     // conversation. If replies feel sluggish, drop to Haiku 4.5
     // ("claude-haiku-4-5-20251001") — it's noticeably snappier at the cost
-    // of some depth. Both models power the same streaming path.
+    // of some depth.
     private static let model = "claude-sonnet-5"
+    // The background fact-extraction call (see extractFact) doesn't need
+    // Sonnet's quality — it's a one-line classification, run after every
+    // single turn, so using the cheaper/faster model here matters more than
+    // it does for the spoken reply.
+    private static let extractionModel = "claude-haiku-4-5-20251001"
 
     private let apiKey: String
 
@@ -80,7 +85,7 @@ final class ClaudeClient {
 
         let prompt = SystemPrompt.factExtractionPrompt(question: question, answer: answer, knownFacts: knownFacts)
         let body: [String: Any] = [
-            "model": Self.model,
+            "model": Self.extractionModel,
             "max_tokens": 100,
             "messages": [["role": "user", "content": prompt]]
         ]
@@ -116,11 +121,28 @@ final class ClaudeClient {
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
 
+        // Two system blocks: the static instructions (identical on every
+        // request) carry `cache_control` so Anthropic serves them from cache
+        // instead of re-billing full input-token price every turn; the facts
+        // block changes whenever a new fact is learned, so it's left
+        // uncached rather than invalidating the same cache entry constantly.
+        let systemBlocks: [[String: Any]] = [
+            [
+                "type": "text",
+                "text": SystemPrompt.instructions,
+                "cache_control": ["type": "ephemeral"]
+            ],
+            [
+                "type": "text",
+                "text": SystemPrompt.factsBlock(knownFacts: knownFacts)
+            ]
+        ]
+
         let body: [String: Any] = [
             "model": Self.model,
             "max_tokens": 1024,
             "stream": true,
-            "system": SystemPrompt.text(knownFacts: knownFacts),
+            "system": systemBlocks,
             "messages": messages
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
