@@ -1,0 +1,12 @@
+# XcodeGen output — regenerated on every CI build
+*.xcodeproj
+build/
+Payload/
+*.ipa
+
+# macOS
+.DS_Store
+
+# Xcode local user data (should never be committed even if generated locally)
+xcuserdata/
+DerivedData/
