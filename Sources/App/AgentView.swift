@@ -7,6 +7,7 @@ struct AgentView: View {
 
     @State private var showSettings = false
     @State private var showMemories = false
+    @State private var showDocuments = false
 
     var body: some View {
         ZStack {
@@ -45,6 +46,9 @@ struct AgentView: View {
         .sheet(isPresented: $showMemories) {
             MemoriesSheet(store: viewModel.memory)
         }
+        .sheet(isPresented: $showDocuments) {
+            DocumentsSheet(store: viewModel.documents)
+        }
     }
 
     // MARK: - Header
@@ -60,6 +64,14 @@ struct AgentView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
+            Button {
+                showDocuments = true
+            } label: {
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.title3)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .accessibilityLabel("Documents")
             Button {
                 showMemories = true
             } label: {

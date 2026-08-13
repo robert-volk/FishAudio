@@ -37,6 +37,7 @@ final class AgentViewModel: ObservableObject {
 
     let dictation = DictationController()
     let memory = MemoryStore()
+    let documents = DocumentStore()
 
     private var voiceProvider: VoiceProvider = VoiceProviderFactory.current()
     private var currentStreamTask: Task<Void, Never>?
@@ -132,6 +133,10 @@ final class AgentViewModel: ObservableObject {
         let client = ClaudeClient(apiKey: apiKey)
         let historySnapshot = history
         let knownFacts = memory.factsForPrompt
+        // Retrieval happens once, synchronously, right here — not stored in
+        // `history`, so a document excerpt sent for this question doesn't
+        // keep re-billing on every future turn the way `knownFacts` does.
+        let apiQuestion = Self.augment(question: question, withDocumentContext: documents.retrieveContext(for: question))
 
         let agentEntry = TranscriptEntry(speaker: .agent, text: "", isComplete: false)
         transcript.append(agentEntry)
@@ -142,7 +147,7 @@ final class AgentViewModel: ObservableObject {
             var sentenceBuffer = ""
 
             do {
-                for try await event in client.streamAnswer(history: historySnapshot, question: question, knownFacts: knownFacts) {
+                for try await event in client.streamAnswer(history: historySnapshot, question: apiQuestion, knownFacts: knownFacts) {
                     try Task.checkCancellation()
                     if self.phase == .thinking { self.phase = .answering }
 
@@ -257,6 +262,18 @@ final class AgentViewModel: ObservableObject {
         if history.count > maxEntries {
             history.removeFirst(history.count - maxEntries)
         }
+    }
+
+    // MARK: - Document context
+
+    /// Prepends retrieved excerpts to the question actually sent to Claude
+    /// for this one request. `question` (the clean spoken text, used for the
+    /// transcript and for `history`) is left untouched — only this
+    /// request's message carries the excerpts, so they aren't paid for
+    /// again on every subsequent turn.
+    private static func augment(question: String, withDocumentContext context: String?) -> String {
+        guard let context else { return question }
+        return "Relevant excerpts from the user's documents:\n\n\(context)\n\nQuestion: \(question)"
     }
 
     // MARK: - Sentence splitting

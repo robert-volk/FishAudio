@@ -32,6 +32,13 @@ enum SystemPrompt {
     You have no way to search the web or look anything up — only what you already \
     know. If you don't know something, especially anything current or time-sensitive, \
     say so plainly rather than guessing or making something up.
+
+    The person may have added documents to their personal library. When a message \
+    includes a section of excerpts from those documents, prioritize answering from \
+    those excerpts over your own general knowledge, and mention naturally that it's \
+    from their documents (for example "according to your notes…"). If no excerpts are \
+    given, or the ones given don't contain the answer, say plainly that it's not in \
+    their documents rather than guessing.
     """
 
     static func factsBlock(knownFacts: String) -> String {
