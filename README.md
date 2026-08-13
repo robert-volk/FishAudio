@@ -12,11 +12,6 @@ sessions so you never have to re-explain who you are.
 - **Memory:** two tiers. The rolling session transcript for follow-ups plus
   a durable local store of facts learned about you between sessions.
   Everything is on-device JSON; nothing syncs anywhere.
-- **Documents:** a personal library (PDF/TXT/MD/CSV/RTF) it can quickly
-  search when you ask a question. Import is on-device — text is extracted,
-  chunked, and embedded with Apple's `NLEmbedding`, no network call. Only
-  the few excerpts relevant to a specific question are ever sent to Claude,
-  never the whole library.
 - **Barge-in:** speak over the reply and the app stops, cancels the in-flight
   Fish Audio call, and starts listening again.
 
@@ -68,26 +63,14 @@ This app is not fully local — say so plainly:
   is set whenever the locale supports it).
 - Every reply is a **Claude API call** — the question, the rolling session
   transcript (~10 turns), and the fact list are sent to Anthropic.
-- **Adding a document sends nothing anywhere** — extraction, chunking, and
-  embedding all happen on-device. When a question matches something in your
-  library, only the matching excerpts (typically a few short passages, not
-  the whole document) are sent to Anthropic along with that one question.
 - When Fish Audio TTS is configured, the reply text and your chosen
   `reference_id` are sent to Fish Audio to synthesize audio.
 - **Nothing else leaves.** No accounts, no analytics, no sync. The fact
-  store lives at `Application Support/memory.json`, and the document
-  library at `Application Support/Documents/` + `documentIndex.json`,
-  inside the app sandbox.
+  store lives at `Application Support/memory.json` inside the app sandbox.
 
 ## Design notes
 
-- One screen. No navigation stack. Settings, Memories, and Documents are sheets.
-- Document retrieval runs synchronously right before each question is sent —
-  a cosine-similarity search over every chunk's embedding, top 4 matches
-  above a similarity floor (`DocumentStore.topK` / `.similarityFloor`).
-  Retrieved excerpts are added to that one API request only; they are never
-  folded into the saved conversation history, so a document match on turn 3
-  doesn't keep re-billing input tokens on turns 4 through 10.
+- One screen. No navigation stack. Settings and Memories are sheets.
 - Answers are one to three spoken sentences. The system prompt enforces
   that; markdown / bullets / headings are explicitly forbidden.
 - Sentence-level streaming: Claude's tokens are buffered into complete
